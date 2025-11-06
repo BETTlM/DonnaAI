@@ -1,8 +1,7 @@
 // In: src/app/dashboard/page.tsx
 
-// --- THIS IS THE CACHING FIX ---
+// This forces the page to be dynamic, fixing caching issues
 export const dynamic = "force-dynamic";
-// -------------------------------
 
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
@@ -24,9 +23,15 @@ export default async function Dashboard() {
   }
 
   // 3. Define our Server Action
-  // This function will run securely on the server when the form is submitted.
   async function saveSettings(formData: FormData) {
     "use server"; // This directive enables the Server Action
+
+    // --- THIS IS THE FIX ---
+    // We add this check to satisfy TypeScript and ensure safety
+    if (!session?.user?.id) {
+      throw new Error("User is not authenticated.");
+    }
+    // -----------------------
 
     // Get the raw data from the form
     const phone = formData.get("phone_number") as string;
@@ -37,6 +42,7 @@ export default async function Dashboard() {
     try {
       // Update the user's profile in the database
       await prisma.profile.update({
+        // This line is now safe, as TypeScript knows session is not null
         where: { userId: session.user.id },
         data: {
           phone_number: phone,
@@ -55,9 +61,8 @@ export default async function Dashboard() {
   }
 
   // 4. Fetch the user's profile.
-  // We do this *after* the action, so we get the most up-to-date data.
   let userProfile = await prisma.profile.findUnique({
-    where: { userId: session.user.id },
+    where: { userId: session.user.id }, // This is safe (session is checked above)
   });
 
   // If the user signed in but has no profile yet, create one
@@ -145,7 +150,6 @@ export default async function Dashboard() {
       ) : (
         <div>
           <p>Connect your Google Calendar to sync events.</p>
-          {/* This link will now work and trigger the new route. */}
           <a
             href="/connect-google-calendar"
             style={{
