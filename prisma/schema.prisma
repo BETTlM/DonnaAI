@@ -1,0 +1,89 @@
+// In prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL") // This reads from your .env file
+}
+
+// 1. MODELS FOR Auth.js (Authentication)
+// These are required for Auth.js to work
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                String    @id @default(cuid())
+  name              String?
+  email             String?   @unique
+  emailVerified     DateTime?
+  image             String?
+  accounts          Account[]
+  sessions          Session[]
+  
+  // Your custom profile relation
+  profile           Profile?
+  scheduledEvents   ScheduledEvent[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+
+// 2. MODELS FOR YOUR APPLICATION
+// This is your 'profiles' table from Supabase
+model Profile {
+  id                 String  @id @default(cuid())
+  userId             String  @unique // This links it to the User model above
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  email              String? @unique
+  phone_number       String? @unique
+  notion_api_key     String?
+  notion_database_id String?
+  google_refresh_token String?
+  sync_notion        Boolean @default(false)
+  sync_calendar      Boolean @default(false)
+}
+
+// This is your 'scheduled_events' table
+model ScheduledEvent {
+  id                 String     @id @default(cuid())
+  user               User       @relation(fields: [userId], references: [id])
+  userId             String
+  
+  phone_number       String
+  event_title        String
+  event_deadline_utc DateTime
+  reminder_time_utc  DateTime
+  sent               Boolean    @default(false)
+}
